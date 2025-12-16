@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/cilium/tetragon/pkg/cgroups"
 	"github.com/cilium/tetragon/pkg/constants"
 	"github.com/cilium/tetragon/pkg/fieldfilters"
 	"github.com/cilium/tetragon/pkg/logger/logfields"
@@ -365,6 +366,11 @@ func initProcessInternalExec(
 		}
 	}
 
+	cgroupPath, err := cgroups.GetCgroupPathFromPID(process.PID)
+	if err != nil {
+		cgroupPath = "unknown"
+	}
+
 	pi := &ProcessInternal{
 		process: &tetragon.Process{
 			Pid:          &wrapperspb.UInt32Value{Value: process.PID},
@@ -382,6 +388,7 @@ func initProcessInternalExec(
 			ParentExecId: parentExecID,
 			Refcnt:       0,
 			User:         user,
+			Cgroup:       cgroupPath,
 		},
 		capabilities:  apiCaps,
 		apiCreds:      apiCreds,

@@ -4489,6 +4489,7 @@ type ProcessChecker struct {
 	BinaryProperties   *BinaryPropertiesChecker           `json:"binaryProperties,omitempty"`
 	User               *UserRecordChecker                 `json:"user,omitempty"`
 	InInitTree         *bool                              `json:"inInitTree,omitempty"`
+	Cgroup             *stringmatcher.StringMatcher       `json:"cgroup,omitempty"`
 }
 
 // NewProcessChecker creates a new ProcessChecker
@@ -4623,6 +4624,11 @@ func (checker *ProcessChecker) Check(event *tetragon.Process) error {
 				return fmt.Errorf("InInitTree has value %v which does not match expected value %v", event.InInitTree.Value, *checker.InInitTree)
 			}
 		}
+		if checker.Cgroup != nil {
+			if err := checker.Cgroup.Match(event.Cgroup); err != nil {
+				return fmt.Errorf("Cgroup check failed: %w", err)
+			}
+		}
 		return nil
 	}
 	if err := fieldChecks(); err != nil {
@@ -4751,6 +4757,12 @@ func (checker *ProcessChecker) WithInInitTree(check bool) *ProcessChecker {
 	return checker
 }
 
+// WithCgroup adds a Cgroup check to the ProcessChecker
+func (checker *ProcessChecker) WithCgroup(check *stringmatcher.StringMatcher) *ProcessChecker {
+	checker.Cgroup = check
+	return checker
+}
+
 //FromProcess populates the ProcessChecker using data from a Process field
 func (checker *ProcessChecker) FromProcess(event *tetragon.Process) *ProcessChecker {
 	if event == nil {
@@ -4807,6 +4819,7 @@ func (checker *ProcessChecker) FromProcess(event *tetragon.Process) *ProcessChec
 		val := event.InInitTree.Value
 		checker.InInitTree = &val
 	}
+	checker.Cgroup = stringmatcher.Full(event.Cgroup)
 	return checker
 }
 

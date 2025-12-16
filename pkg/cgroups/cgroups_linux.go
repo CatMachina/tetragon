@@ -738,6 +738,60 @@ func HostCgroupRoot() (string, error) {
 	return "", fmt.Errorf("failed to set cgroup root: %w", err)
 }
 
+// GetCgroupPathFromPID returns the cgroup path string for a given pid.
+// This is useful for extracting container or job identifiers (e.g., Mesos UUID from Aurora jobs)
+// from the cgroup path. The path is the relative path within the cgroup filesystem.
+func GetCgroupPathFromPID(pid uint32) (string, error) {
+	cgroupFile := fmt.Sprintf("%s/%d/cgroup", option.Config.ProcFS, pid)
+	data, err := os.ReadFile(cgroupFile)
+	if err != nil {
+		return "", err
+	}
+
+	// pathFunc returns (true, path) if it found the proper cgroup path, or (false, "") if it
+	// did not. There are two versions of this function, one for cgroup v1 and one for cgroup
+	// v2.
+	var pathFunc func(line string) (bool, string)
+
+	switch GetCgroupMode() {
+	case CGROUP_UNDEF:
+		return "", errors.New("cgroup mode undefined")
+	case CGROUP_UNIFIED:
+		pathFunc = func(line string) (bool, string) {
+			v2Prefix := "0::"
+			if !strings.HasPrefix(line, v2Prefix) {
+				return false, ""
+			}
+			// Return the path after "0::" prefix (the cgroup path)
+			return true, line[len(v2Prefix):]
+		}
+	case CGROUP_LEGACY, CGROUP_HYBRID:
+		pathFunc = func(line string) (bool, string) {
+			v1Prefix := fmt.Sprintf("%d:%s:", GetCgrpHierarchyID(), GetCgrpControllerName())
+			if !strings.HasPrefix(line, v1Prefix) {
+				return false, ""
+			}
+			// Return the path after the hierarchy:controller: prefix
+			return true, line[len(v1Prefix):]
+		}
+	}
+
+	lines := strings.Split(string(data), "\n")
+	var path string
+	for _, line := range lines {
+		var ok bool
+		if ok, path = pathFunc(line); ok {
+			break
+		}
+	}
+
+	if len(path) == 0 {
+		return "", errors.New("failed to find proper cgroup")
+	}
+
+	return path, nil
+}
+
 // CgroupIDFromPID returns the cgroup id for a given pid.
 func CgroupIDFromPID(pid uint32) (uint64, error) {
 	cgroupFile := fmt.Sprintf("%s/%d/cgroup", option.Config.ProcFS, pid)

@@ -297,6 +297,10 @@ message Process {
   // for example, you wish to discern whether a process was spawned using a
   // tool like nsenter or kubectl exec.
   google.protobuf.BoolValue in_init_tree = 20;
+  // Cgroup path of the process, read from /proc/<pid>/cgroup.
+  // This can be used to identify the cgroup hierarchy and extract
+  // container or job identifiers (i.e. Mesos UUID from Aurora jobs).
+  string cgroup = 21;
 }
 
 message ProcessExec {
